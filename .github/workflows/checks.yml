@@ -38,11 +38,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        profile: [gaming, workstation, both]
+        profile: [base, gaming, workstation, all]
         extra: [""]
         include:
           - profile: gaming
             extra: --niri
+          - profile: base
+            extra: --battery
     steps:
       - uses: actions/checkout@v4
       - name: Install tools and create a normal user

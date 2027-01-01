@@ -27,9 +27,8 @@ flatpak
 flatseal
 
 # --- Maintenance (used by the system tweaks) ---
-pacman-contrib          # paccache: cleans old packages from the cache
-zram-generator          # compressed swap in RAM
-reflector               # keeps the mirror list fresh
+pacman-contrib
+reflector
 
 # --- Everyday apps ---
 brave-origin-bin
