@@ -21,7 +21,7 @@ cd "$(dirname "$0")/.."
 
 # Packages the installer adds by itself, outside the profile files.
 EXTRA_PACKAGES=(base-devel git reflector paru yay update-grub nvidia-open nvidia-open-dkms linux-headers
-                grub-btrfs inotify-tools sddm)
+                grub-btrfs inotify-tools sddm thermald)
 
 read_list() {
     sed -e 's/#.*//' -e 's/[[:space:]]//g' "$@" | grep -v '^$' || true

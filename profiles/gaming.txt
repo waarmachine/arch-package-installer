@@ -11,7 +11,10 @@ lib32-mangohud
 goverlay
 protontricks
 lutris
-game-devices-udev       # makes many game controllers work out of the box
+game-devices-udev
+
+# --- Emulation ---
+recomplauncher-bin
 
 # --- Wine, for Windows games outside Steam ---
 wine
@@ -50,9 +53,3 @@ gst-plugin-va
 dosbox
 wqy-zenhei              # Chinese/Japanese/Korean font, fixes missing text in some games
 
-# --- RetroArch (emulator frontend) ---
-retroarch
-retroarch-assets-ozone  # menu icons; without them the menu shows black boxes
-retroarch-assets-xmb    # icons for the alternative XMB menu
-libretro-shaders-slang  # visual filters such as CRT scanlines
-libretro-beetle-psx-hw  # PlayStation 1 core (official repos, no AUR build)

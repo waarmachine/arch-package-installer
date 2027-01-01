@@ -1,12 +1,12 @@
 # Arch Linux Package Installer Script
 
-A Bash script that sets up a fresh Arch Linux install for **gaming**, **workstation** use, or **both**. It installs drivers for your hardware, your chosen packages, and recommended system settings. Package lists live in plain text files, so you can change what gets installed without touching the script.
+A Bash script that sets up a fresh Arch Linux install for **base**, **gaming**, **workstation** use, or **all**. It installs drivers for your hardware, your chosen packages, and recommended system settings. Package lists live in plain text files, so you can change what gets installed without touching the script.
 
 [![Checks](https://github.com/waarmachine/arch-package-installer/actions/workflows/checks.yml/badge.svg)](https://github.com/waarmachine/arch-package-installer/actions/workflows/checks.yml)
 
 ## Features
 
-- Three profiles: Gaming, Workstation, or Both
+- Four profiles: Base, Gaming, Workstation, or All
 - Installs from the official repos, the AUR (via `paru` or `yay`) and Flathub
 - Enables the `multilib` repo for Steam and 32-bit games
 - Detects your hardware and installs what it needs (see [Hardware](#hardware))
@@ -14,6 +14,7 @@ A Bash script that sets up a fresh Arch Linux install for **gaming**, **workstat
 - Optional [snapper snapshots](#snapshots-snapper) on btrfs, so you can roll back a bad update
 - Optional [linux-zen kernel](#linux-zen-kernel), made the default boot entry
 - Optional [niri + DMS desktop](#niri--dms-desktop): a scrolling tiling Wayland compositor with a ready-made bar, launcher and wallpaper-based colours
+- Optional [laptop battery optimisation](#laptop-battery-optimisation) with TLP (replaces `power-profiles-daemon`, adds `tlp`, `tlp-rdw`, `powertop`, and `thermald` on Intel)
 - Optionally adds the [Chaotic-AUR](https://aur.chaotic.cx/) repo for ready-built AUR packages
 - Ranks the fastest HTTPS mirrors with `reflector`
 - Installs packages in batches; if a batch fails, it retries one by one and lists exactly what failed at the end
@@ -38,16 +39,17 @@ The script asks which profile to use, which AUR helper to install, which country
 
 | Option | What it does |
 | --- | --- |
-| `-p`, `--profile NAME` | `gaming`, `workstation` or `both` |
+| `-p`, `--profile NAME` | `base`, `gaming`, `workstation` or `all` |
 | `-a`, `--aur-helper NAME` | `paru` or `yay` |
 | `-c`, `--country CODES` | Mirror countries, e.g. `US` or `US,CA` |
 | `--no-mirrors` | Leave the mirror list alone |
 | `--chaotic` / `--no-chaotic` | Add or skip Chaotic-AUR without asking |
 | `--no-hardware` | Don't install drivers or microcode for detected hardware |
-| `--no-tweaks` | Don't change pacman/makepkg settings, zram, services or groups |
+| `--no-tweaks` | Don't change pacman/makepkg settings, services or groups |
 | `--snapper` / `--no-snapper` | Set up snapper snapshots, or don't, without asking (btrfs only) |
 | `--zen` / `--no-zen` | Install the linux-zen kernel, or don't, without asking |
 | `--niri` / `--no-niri` | Install the niri + DMS desktop, or don't, without asking |
+| `--battery` / `--no-battery` | Optimize laptop battery life with TLP, or don't, without asking |
 | `--review` | Show each AUR build script and ask before building it (can't be used with `--yes`) |
 | `-y`, `--yes` | No questions; use the defaults (needs `--profile`) |
 | `-n`, `--dry-run` | Show what would happen without changing anything |
@@ -56,8 +58,9 @@ The script asks which profile to use, which AUR helper to install, which country
 Examples:
 
 ```bash
+./installpacks.sh --profile base --battery --dry-run
 ./installpacks.sh --profile gaming --dry-run
-./installpacks.sh --profile both --country US --yes
+./installpacks.sh --profile all --country US --yes
 ./installpacks.sh --profile gaming --niri
 ```
 
@@ -68,14 +71,15 @@ Each profile is a set of text files in `profiles/`:
 | File | Used by |
 | --- | --- |
 | `base.txt`, `base-flatpak.txt` | every profile |
-| `gaming.txt`, `gaming-flatpak.txt` | Gaming and Both |
-| `workstation.txt`, `workstation-flatpak.txt` | Workstation and Both |
+| `gaming.txt`, `gaming-flatpak.txt` | Gaming and All |
+| `workstation.txt`, `workstation-flatpak.txt` | Workstation and All |
 | `hardware/*.txt` | Matching hardware (see [Hardware](#hardware)) |
 | `optional/snapper.txt`, `optional/zen-kernel.txt` | When you choose snapshots or linux-zen |
 | `optional/niri-dms.txt` | When you choose the niri + DMS desktop |
+| `optional/laptop-battery.txt` | When you choose laptop battery optimisation (`--battery`) |
 
 - **Base:** everyday tools, Brave Origin, VLC, terminal, fonts, Timeshift, Flatpak, plus apps like Spotify and Obsidian.
-- **Gaming:** Steam, Lutris, GameMode, Gamescope, MangoHud, Wine with its optional libraries, DXVK, controller support, Heroic, ProtonPlus, RetroArch (with its menu icons, shaders and a PlayStation core) and emulators.
+- **Gaming:** Steam, Lutris, GameMode, Gamescope, MangoHud, Wine with its optional libraries, DXVK, controller support, Heroic, ProtonPlus and emulation (RecompLauncher).
 - **Workstation:** compilers and developer tools, Docker, QEMU/virt-manager, LibreOffice, printing (CUPS) and a firewall (ufw).
 
 ### Hardware
@@ -100,9 +104,8 @@ Unless you pass `--no-tweaks`, the script also:
 
 - **pacman:** turns on colour, 10 parallel downloads and detailed package lists
 - **AUR builds:** uses all CPU cores and skips debug packages (via `/etc/makepkg.conf.d/`)
-- **zram:** sets up compressed swap in RAM (half of RAM, up to 8 GB) with the Arch Wiki's recommended settings, unless zram is already configured
 - **Timers:** turns on weekly SSD trim (`fstrim.timer`), package cache cleanup (`paccache.timer`), weekly mirror refresh (`reflector.timer`) and `cronie`
-- **Hardware services:** Bluetooth, and power profiles on laptops
+- **Hardware services:** Bluetooth, and either `power-profiles-daemon` or TLP battery optimisation on laptops
 - **Gaming:** adds you to the `gamemode` group
 - **Workstation:**
   - turns on Docker, libvirt and CUPS, and adds you to the `docker` and `libvirt` groups
@@ -146,6 +149,15 @@ The script can install [niri](https://github.com/YaLTeR/niri), a scrolling tilin
 - Checks the finished config with `niri validate`
 
 After rebooting, pick the **niri** session at the login screen. Useful keys: Super+Space (apps), Super+Shift+/ (all shortcuts), Super+, (DMS settings), Super+Y (wallpapers).
+
+### Laptop battery optimisation
+
+When a battery is detected (or when you pass `--battery`), the script offers to optimize battery life with [TLP](https://wiki.archlinux.org/title/TLP) (default: yes on laptops):
+
+- Installs `tlp`, `tlp-rdw` (Radio Device Wizard) and `powertop`, plus `thermald` on Intel laptops
+- Leaves out `power-profiles-daemon` (and disables/masks it if already installed) so it doesn't fight TLP over CPU scaling and platform profiles
+- Enables `tlp.service` and `NetworkManager-dispatcher.service`, masks `systemd-rfkill.service` and `systemd-rfkill.socket` (per the Arch Wiki), and enables `thermald.service` on Intel
+- Check status after rebooting with `sudo tlp-stat -s` and inspect live power draw with `sudo powertop`
 
 ### Customising
 

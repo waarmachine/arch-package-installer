@@ -1,0 +1,7 @@
+# Installed when you choose laptop battery optimisation (--battery).
+# Replaces power-profiles-daemon so TLP can manage CPU scaling, PCIe/USB/Wi-Fi
+# power saving and battery charge thresholds without conflict.
+# On Intel laptops, the script also adds thermald.
+tlp
+tlp-rdw                 # radio device wizard (switches Wi-Fi/BT on dock/AC events)
+powertop                # inspect live power draw and tunables

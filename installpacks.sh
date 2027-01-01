@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Arch Linux package installer with Gaming, Workstation and Both profiles.
+# Arch Linux package installer with Base, Gaming, Workstation and All profiles.
 #
 # Package lists live in ./profiles/*.txt. Run this as your normal user (not
 # root); it asks for sudo when it needs it.
@@ -42,6 +42,7 @@ DETECT_HARDWARE=1
 USE_SNAPPER=""       # "" = ask, 1 = yes, 0 = no (only offered on btrfs)
 USE_ZEN=""           # "" = ask, 1 = yes, 0 = no
 USE_NIRI=""          # "" = ask, 1 = yes, 0 = no (niri + DMS desktop)
+USE_BATTERY=""       # "" = ask on laptops, 1 = yes, 0 = no (TLP battery optimization)
 AUR_REVIEW=0         # 1 = show each AUR build script before building it
 
 # Hardware, filled in by detect_hardware
@@ -128,7 +129,7 @@ Sets up a new Arch Linux system: drivers for your hardware, packages from the
 lists in profiles/, and recommended system settings.
 
 Options:
-  -p, --profile NAME      gaming, workstation or both (asked if not given)
+  -p, --profile NAME      base, gaming, workstation or all (asked if not given)
   -a, --aur-helper NAME   paru or yay (default: the one already installed,
                           otherwise asked; paru with --yes)
   -c, --country CODES     countries for the mirror list, e.g. US or US,CA
@@ -137,13 +138,15 @@ Options:
       --chaotic           add the Chaotic-AUR repository without asking
       --no-chaotic        don't add the Chaotic-AUR repository
       --no-hardware       don't install drivers/microcode for detected hardware
-      --no-tweaks         don't change pacman/makepkg settings, zram or services
+      --no-tweaks         don't change pacman/makepkg settings or services
       --snapper           set up snapper snapshots without asking (btrfs only)
       --no-snapper        don't set up snapper snapshots
       --zen               install the linux-zen kernel without asking
       --no-zen            don't install the linux-zen kernel
       --niri              install the niri + DMS desktop without asking
       --no-niri           don't install the niri + DMS desktop
+      --battery           optimize laptop battery life with TLP without asking
+      --no-battery        don't install TLP battery optimization
       --review            show each AUR build script and ask before building it
   -y, --yes               don't ask anything; use defaults (needs --profile)
   -n, --dry-run           show what would be done, change nothing
@@ -151,7 +154,7 @@ Options:
 
 Examples:
   ./installpacks.sh
-  ./installpacks.sh --profile both --country US --yes
+  ./installpacks.sh --profile all --country US --yes
   ./installpacks.sh --profile gaming --dry-run
 EOF
 }
@@ -284,6 +287,8 @@ parse_args() {
             --no-zen)        USE_ZEN=0 ;;
             --niri)          USE_NIRI=1 ;;
             --no-niri)       USE_NIRI=0 ;;
+            --battery)       USE_BATTERY=1 ;;
+            --no-battery)    USE_BATTERY=0 ;;
             --review)        AUR_REVIEW=1 ;;
             -y|--yes)        ASSUME_YES=1 ;;
             -n|--dry-run)    DRY_RUN=1 ;;
@@ -293,8 +298,8 @@ parse_args() {
         shift
     done
 
-    if [[ -n $PROFILE && ! $PROFILE =~ ^(gaming|workstation|both)$ ]]; then
-        echo "Unknown profile '$PROFILE'. Use gaming, workstation or both." >&2
+    if [[ -n $PROFILE && ! $PROFILE =~ ^(base|gaming|workstation|all)$ ]]; then
+        echo "Unknown profile '$PROFILE'. Use base, gaming, workstation or all." >&2
         exit 2
     fi
     if [[ -n $AUR_HELPER && ! $AUR_HELPER =~ ^(paru|yay)$ ]]; then
@@ -344,31 +349,34 @@ check_system_requirements() {
 choose_profile() {
     if [[ -z $PROFILE ]]; then
         echo "${CYAN}${BOLD}What will this computer be used for?${NC}"
-        echo "${YELLOW}  1) Gaming${NC}       Steam, Wine, Lutris, Proton tools, emulators"
-        echo "${YELLOW}  2) Workstation${NC}  development tools, containers, virtual machines, office"
-        echo "${YELLOW}  3) Both${NC}"
+        echo "${YELLOW}  1) Base${NC}         essential tools, browser, terminal, fonts, maintenance only"
+        echo "${YELLOW}  2) Gaming${NC}       Base + Steam, Wine, Lutris, Proton tools, emulation"
+        echo "${YELLOW}  3) Workstation${NC}  Base + development tools, containers, virtual machines, office"
+        echo "${YELLOW}  4) All${NC}          Base + Gaming + Workstation"
         local choice
         while true; do
-            read -rp "${BLUE}Enter 1, 2 or 3: ${NC}" choice
+            read -rp "${BLUE}Enter 1, 2, 3 or 4: ${NC}" choice
             case $choice in
-                1) PROFILE=gaming; break ;;
-                2) PROFILE=workstation; break ;;
-                3) PROFILE=both; break ;;
-                *) warn "Please enter 1, 2 or 3." ;;
+                1) PROFILE=base; break ;;
+                2) PROFILE=gaming; break ;;
+                3) PROFILE=workstation; break ;;
+                4) PROFILE=all; break ;;
+                *) warn "Please enter 1, 2, 3 or 4." ;;
             esac
         done
     fi
     log "Profile: $PROFILE"
 }
 
-profile_includes_gaming()      { [[ $PROFILE == gaming || $PROFILE == both ]]; }
-profile_includes_workstation() { [[ $PROFILE == workstation || $PROFILE == both ]]; }
+profile_includes_gaming()      { [[ $PROFILE == gaming || $PROFILE == all ]]; }
+profile_includes_workstation() { [[ $PROFILE == workstation || $PROFILE == all ]]; }
 
 profile_parts() {
     case $PROFILE in
+        base)        echo "base" ;;
         gaming)      echo "base gaming" ;;
         workstation) echo "base workstation" ;;
-        both)        echo "base gaming workstation" ;;
+        all)         echo "base gaming workstation" ;;
     esac
 }
 
@@ -466,6 +474,20 @@ choose_chaotic() {
             USE_CHAOTIC=1
         else
             USE_CHAOTIC=0
+        fi
+    fi
+}
+
+choose_battery() {
+    if [[ -z $USE_BATTERY ]]; then
+        if (( ! IS_LAPTOP )); then
+            USE_BATTERY=0
+            return 0
+        fi
+        if ask_yes_no "Laptop battery detected. Optimize battery life with TLP (replaces power-profiles-daemon; adds tlp, tlp-rdw, powertop)?" y; then
+            USE_BATTERY=1
+        else
+            USE_BATTERY=0
         fi
     fi
 }
@@ -628,6 +650,16 @@ load_packages() {
         fi
     fi
 
+    if (( USE_BATTERY )); then
+        mapfile -t tmp < <(read_list "$PROFILE_DIR/optional/laptop-battery.txt")
+        native+=("${tmp[@]}")
+        if [[ $CPU_VENDOR == intel ]]; then
+            native+=(thermald)
+        fi
+        # TLP conflicts with power-profiles-daemon; use one.
+        mapfile -t native < <(printf '%s\n' "${native[@]}" | grep -vx power-profiles-daemon || true)
+    fi
+
     if (( USE_SNAPPER )); then
         # Timeshift and snapper would both manage btrfs snapshots; use one.
         mapfile -t native < <(printf '%s\n' "${native[@]}" | grep -vx timeshift || true)
@@ -705,11 +737,15 @@ show_tweaks() {
     echo "${BOLD}System tweaks:${NC}"
     echo "  • pacman: colour, 10 parallel downloads, detailed package lists"
     echo "  • AUR builds use all CPU cores and skip debug packages"
-    echo "  • zram compressed swap (half of RAM, up to 8 GB)"
     echo "  • weekly SSD trim and package cache cleanup; cron service"
     (( SKIP_MIRRORS )) || echo "  • weekly mirror list refresh"
     (( HAS_BLUETOOTH )) && echo "  • Bluetooth service"
-    (( IS_LAPTOP )) && echo "  • power profiles service (battery saving)"
+    if (( USE_BATTERY )); then
+        echo "  • TLP battery optimization (tlp, NetworkManager-dispatcher; masks systemd-rfkill and power-profiles-daemon)"
+        [[ $CPU_VENDOR == intel ]] && echo "  • Intel thermal daemon (thermald)"
+    elif (( IS_LAPTOP )); then
+        echo "  • power profiles service (battery saving)"
+    fi
     profile_includes_gaming && echo "  • you join the gamemode group"
     if profile_includes_workstation; then
         echo "  • Docker, libvirt (virtual machines) and printing services"
@@ -829,6 +865,11 @@ show_plan() {
         fi
     else
         echo "${BOLD}niri + DMS:${NC}    no"
+    fi
+    if (( USE_BATTERY )); then
+        echo "${BOLD}Battery:${NC}       TLP optimization (tlp, tlp-rdw, powertop$( [[ $CPU_VENDOR == intel ]] && echo ", thermald" )); replaces power-profiles-daemon"
+    elif (( IS_LAPTOP )); then
+        echo "${BOLD}Battery:${NC}       standard (power-profiles-daemon)"
     fi
     if profile_includes_gaming; then
         echo "${BOLD}multilib:${NC}      enabled (needed for Steam and 32-bit games)"
@@ -1482,36 +1523,21 @@ add_to_group() {
     fi
 }
 
-setup_zram() {
-    if (( ! DRY_RUN )) && ! is_installed zram-generator; then
-        warn "zram-generator isn't installed; skipping zram"
-        return 0
+setup_battery_optimization() {
+    # power-profiles-daemon fights TLP over CPU scaling and platform profiles.
+    if (( DRY_RUN )) || systemctl list-unit-files power-profiles-daemon.service >/dev/null 2>&1; then
+        run sudo systemctl disable --now power-profiles-daemon.service 2>/dev/null || true
+        run sudo systemctl mask power-profiles-daemon.service || true
     fi
-    local conf="$ETC_DIR/systemd/zram-generator.conf"
-    if [[ -f $conf ]]; then
-        log "zram is already configured ($conf); leaving it as is"
-        return 0
+    enable_unit tlp.service tlp
+    # Arch Wiki: mask systemd-rfkill so it doesn't conflict with TLP's radio switching.
+    run sudo systemctl mask systemd-rfkill.service systemd-rfkill.socket || warn "Couldn't mask systemd-rfkill units"
+    if (( DRY_RUN )) || is_installed networkmanager; then
+        enable_unit NetworkManager-dispatcher.service networkmanager
     fi
-    write_root_file "$conf" <<'EOF'
-# Compressed swap in RAM. See https://wiki.archlinux.org/title/Zram
-[zram0]
-zram-size = min(ram / 2, 8192)
-compression-algorithm = zstd
-EOF
-    # Recommended for swap on zram (Arch Wiki: Zram, "Optimizing swap on zram").
-    write_root_file "$ETC_DIR/sysctl.d/99-vm-zram-parameters.conf" <<'EOF'
-vm.swappiness = 180
-vm.watermark_boost_factor = 0
-vm.watermark_scale_factor = 125
-vm.page-cluster = 0
-EOF
-    run sudo systemctl daemon-reload
-    if run sudo systemctl start systemd-zram-setup@zram0.service; then
-        log "zram swap is on"
-    else
-        warn "zram will start after a reboot"
+    if [[ $CPU_VENDOR == intel ]]; then
+        enable_unit thermald.service thermald
     fi
-    run sudo sysctl --system >/dev/null
 }
 
 setup_mirror_timer() {
@@ -1563,7 +1589,6 @@ apply_system_tweaks() {
     fi
     section_header "Applying System Tweaks"
 
-    setup_zram
     enable_unit fstrim.timer util-linux
     enable_unit paccache.timer pacman-contrib
     enable_unit cronie.service cronie
@@ -1572,7 +1597,9 @@ apply_system_tweaks() {
     if (( HAS_BLUETOOTH )); then
         enable_unit bluetooth.service bluez
     fi
-    if (( IS_LAPTOP )); then
+    if (( USE_BATTERY )); then
+        setup_battery_optimization
+    elif (( IS_LAPTOP )); then
         enable_unit power-profiles-daemon.service power-profiles-daemon
     fi
 
@@ -1641,6 +1668,9 @@ show_summary() {
         echo "  • linux-zen is the default kernel. If it ever won't boot, pick the standard"
         echo "    \"Arch Linux\" entry in the boot menu. Check which is running with: uname -r"
     fi
+    if (( USE_BATTERY )); then
+        echo "  • Laptop battery: check TLP status after reboot with  sudo tlp-stat -s  (and inspect power draw with  sudo powertop)."
+    fi
     if (( USE_SNAPPER )); then
         echo "  • Snapshots: list them with  snapper -c root list"
         if [[ $BOOTLOADER == grub ]]; then
@@ -1687,6 +1717,7 @@ main() {
     choose_niri
     detect_bootloader
     detect_hardware
+    choose_battery
     load_packages
     show_plan
 
